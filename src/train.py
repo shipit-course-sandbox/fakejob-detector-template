@@ -60,6 +60,10 @@ def build_model(model_cfg, seed=42):
         C=model_cfg["C"],
         class_weight=model_cfg["class_weight"],
         max_iter=model_cfg["max_iter"],
+        # Solve to (almost) the exact optimum. With the default, looser tolerance the solver
+        # stops early at a point that differs slightly between computers, which was enough
+        # to flip one borderline test posting between two GitHub runs.
+        tol=1e-8,
         random_state=seed,
     )
     return Pipeline([("tfidf", vectorizer), ("clf", classifier)])
