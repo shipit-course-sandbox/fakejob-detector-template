@@ -15,7 +15,7 @@ import pytest
 
 from src.export_model import model_to_dict
 from src.preprocess import tokenize
-from src.train import build_model, load_data, split_data
+from src.train import load_data, split_data, train_model
 from tests.test_model import DATA
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,8 +54,8 @@ def test_python_and_javascript_agree(tmp_path):
     node = find_node()
     texts, labels = load_data(DATA)
     x_train, x_test, y_train, _ = split_data(DATA, texts, labels)
-    model = build_model({"C": 2.0, "max_features": 5000, "ngram_max": 2,
-                         "class_weight": "balanced", "max_iter": 2000}).fit(x_train, y_train)
+    model = train_model({"C": 2.0, "max_features": 5000, "ngram_max": 2,
+                         "class_weight": "balanced", "max_iter": 2000}, x_train, y_train)
 
     samples = x_test[:40] + EDGE_CASES
     model_path = tmp_path / "model.json"

@@ -5,7 +5,7 @@ config.yaml never breaks them. Whether a config is good enough is the quality ga
 """
 
 from src.evaluate import compute_metrics
-from src.train import build_model, load_data, split_data
+from src.train import load_data, split_data, train_model
 
 DATA = {
     "path": "data/jobs_sample.csv",
@@ -26,7 +26,7 @@ def test_data_loads_with_both_classes():
 def test_model_trains_and_beats_floor():
     texts, labels = load_data(DATA)
     x_train, x_test, y_train, y_test = split_data(DATA, texts, labels)
-    model = build_model(MODEL).fit(x_train, y_train)
+    model = train_model(MODEL, x_train, y_train)
 
     proba = model.predict_proba(x_test)
     assert proba.shape == (len(x_test), 2)
