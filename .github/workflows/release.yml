@@ -1,0 +1,40 @@
+# Release: pushing a tag like v1.0 trains the model and publishes a GitHub Release
+# with model.json and metrics.json attached.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # to create the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Train, evaluate, export
+        run: |
+          python -m src.train
+          python -m src.evaluate
+          python -m src.export_model --version "$GITHUB_REF_NAME"
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" model.json metrics.json \
+            --verify-tag \
+            --title "Model $GITHUB_REF_NAME" \
+            --notes-file report.md

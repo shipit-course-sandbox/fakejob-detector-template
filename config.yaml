@@ -1,0 +1,22 @@
+# All model settings live here. CI reads this file, so change values here, not in the code.
+
+data:
+  path: data/jobs_sample.csv
+  text_fields: [title, company_profile, description, requirements, benefits]
+  label: fraudulent
+  test_size: 0.25   # share of rows held out for evaluation
+  seed: 42          # fixed so every run gives the same split and model
+
+model:
+  C: 2.0                  # inverse regularization strength: smaller = simpler model
+  max_features: 20000     # size of the TF-IDF vocabulary
+  ngram_max: 2            # 1 = single words, 2 = single words + word pairs
+  class_weight: balanced  # give the rare "fake" class equal importance (null = off)
+  max_iter: 2000
+
+report:
+  title: Fake job detector — model report
+  decimals: 4
+
+quality_gate:
+  min_f1: 0.58  # CI fails if F1 on the fake class drops below this

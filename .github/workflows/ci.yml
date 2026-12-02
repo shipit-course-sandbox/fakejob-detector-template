@@ -1,0 +1,65 @@
+# CI: runs on every pull request to main (and on main itself, so the README badge shows main's health).
+# Order: tests -> train -> evaluate -> post metrics on the PR -> quality gate.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write   # to post the metrics comment
+
+jobs:
+  ci:
+    name: ci   # the required status check is called "ci"; keep this name
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Train
+        run: python -m src.train
+
+      - name: Evaluate
+        id: evaluate
+        run: python -m src.evaluate
+
+      - name: Upload metrics
+        id: upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: metrics
+          path: |
+            metrics.json
+            confusion_matrix.png
+            report.md
+
+      - name: Post metrics on the pull request
+        if: github.event_name == 'pull_request' && steps.evaluate.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "" >> report.md
+          echo "📎 [Download confusion_matrix.png and metrics.json]($ARTIFACT_URL) · commit \`${HEAD_SHA::7}\`" >> report.md
+          gh pr comment "$PR" --body-file report.md --edit-last --create-if-none
+
+      - name: Quality gate
+        id: quality-gate
+        run: python -m src.evaluate --gate

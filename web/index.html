@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fake Job Posting Detector</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <header>
+      <h1>Fake Job Posting Detector</h1>
+      <p class="tagline" id="tagline">Paste a job ad. Get a second opinion before you apply.</p>
+    </header>
+
+    <section class="card" aria-labelledby="input-heading">
+      <h2 id="input-heading" class="visually-hidden">Job posting</h2>
+      <label for="posting">Job posting text</label>
+      <textarea id="posting" rows="10"
+        placeholder="Paste the title, company description, job description, requirements and benefits…"></textarea>
+      <div class="actions">
+        <button type="button" id="check" disabled>Check</button>
+        <button type="button" id="example" class="secondary">Try an example</button>
+        <span id="status" class="status">Loading model…</span>
+      </div>
+    </section>
+
+    <section class="card result" id="result" aria-live="polite" hidden>
+      <h2 class="visually-hidden">Result</h2>
+      <p class="verdict" id="verdict"></p>
+      <div class="meter" role="meter" aria-label="Probability the posting is fake"
+           aria-valuemin="0" aria-valuemax="100" id="meter">
+        <div class="meter-fill" id="meter-fill"></div>
+      </div>
+      <p class="probability" id="probability"></p>
+      <div class="words">
+        <div>
+          <h3>Words pushing toward <span class="fake">fake</span></h3>
+          <ol id="fake-words"></ol>
+        </div>
+        <div>
+          <h3>Words pushing toward <span class="real">real</span></h3>
+          <ol id="real-words"></ol>
+        </div>
+      </div>
+      <p class="note">This is a small teaching model (TF-IDF + logistic regression). Treat it as a hint, not a verdict.</p>
+    </section>
+
+    <footer id="footer">Model: loading…</footer>
+  </main>
+
+  <script type="module">
+    import { loadModel, predict } from "./predict.js";
+
+    const $ = (id) => document.getElementById(id);
+    const EXAMPLE =
+      "Data Entry Clerk - Work From Home. Earn $500/week with no experience needed! " +
+      "We are a fast growing company. Send your bank details and a copy of your ID to " +
+      "#EMAIL_0a1b2c# to get started today. Immediate start, weekly pay.";
+    let model;
+
+    function render(text) {
+      const { probability, contributions } = predict(model, text);
+      const pct = Math.round(probability * 100);
+      const fake = probability >= 0.5;
+      $("verdict").textContent = fake ? "⚠️ This looks suspicious" : "✅ This looks like a real posting";
+      $("verdict").className = "verdict " + (fake ? "fake" : "real");
+      $("meter-fill").style.width = pct + "%";
+      $("meter-fill").className = "meter-fill " + (fake ? "fake" : "real");
+      $("meter").setAttribute("aria-valuenow", String(pct));
+      $("probability").textContent = `Probability of being fake: ${pct}%`;
+
+      const list = (el, items) => {
+        el.replaceChildren(...items.map(({ term }) => {
+          const li = document.createElement("li");
+          li.textContent = term;  // textContent: never inject HTML from user input
+          return li;
+        }));
+        if (!items.length) el.replaceChildren(Object.assign(document.createElement("li"), { textContent: "—" }));
+      };
+      list($("fake-words"), contributions.filter((c) => c.contribution > 0).slice(0, 8));
+      list($("real-words"), contributions.filter((c) => c.contribution < 0).reverse().slice(0, 8));
+      $("result").hidden = false;
+    }
+
+    $("check").addEventListener("click", () => {
+      const text = $("posting").value.trim();
+      if (!text) { $("status").textContent = "Paste a job posting first."; return; }
+      $("status").textContent = "";
+      render(text);
+    });
+    $("example").addEventListener("click", () => {
+      $("posting").value = EXAMPLE;
+      if (model) $("check").click();
+    });
+
+    try {
+      model = await loadModel("model.json");
+      $("check").disabled = false;
+      $("status").textContent = "";
+      const f1 = model.metrics.f1_fraud;
+      $("footer").textContent =
+        `Model ${model.version} · F1 (fake class) ${f1 === undefined ? "n/a" : f1.toFixed(3)} · trained ${model.created_utc}`;
+    } catch (err) {
+      $("status").textContent = "Could not load the model: " + err.message;
+      $("footer").textContent = "Model: unavailable";
+    }
+  </script>
+</body>
+</html>
